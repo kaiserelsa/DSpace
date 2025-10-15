@@ -27,6 +27,7 @@ import org.dspace.app.rest.model.SearchSupportRest;
 import org.dspace.app.rest.model.hateoas.FacetConfigurationResource;
 import org.dspace.app.rest.model.hateoas.FacetResultsResource;
 import org.dspace.app.rest.model.hateoas.FacetsResource;
+import org.dspace.app.rest.model.hateoas.PivotResource;
 import org.dspace.app.rest.model.hateoas.SearchConfigurationResource;
 import org.dspace.app.rest.model.hateoas.SearchResultsResource;
 import org.dspace.app.rest.model.hateoas.SearchSupportResource;
@@ -169,6 +170,46 @@ public class DiscoveryRestController implements InitializingBean {
             SearchResultsResource searchResultsResource = new SearchResultsResource(searchResultsRest, utils, page);
             halLinkService.addLinks(searchResultsResource, page);
             return searchResultsResource;
+        } catch (IllegalArgumentException e) {
+            boolean isParsingException = e.getMessage().contains(SOLR_PARSE_ERROR_CLASS);
+            if (isParsingException) {
+                throw new UnprocessableEntityException(e.getMessage());
+            } else {
+                throw e;
+            }
+        }
+    }
+
+    @RequestMapping(method = RequestMethod.GET, value = "/search/statistics")
+    public PivotResource getSearchStatistics(@RequestParam(name = "query", required = false) String query,
+                                                     @RequestParam(name = "dsoType", required = false)
+                                                     List<String> dsoTypes,
+                                                     @RequestParam(name = "scope", required = false) String dsoScope,
+                                                     @RequestParam(name = "configuration", required = false) String
+                                                             configuration,
+                                                     List<SearchFilter> searchFilters,
+                                                     Pageable page) throws Exception {
+
+        dsoTypes = emptyIfNull(dsoTypes);
+
+        if (log.isTraceEnabled()) {
+            log.trace("Searching with scope: " + StringUtils.trimToEmpty(dsoScope)
+                    + ", configuration name: " + StringUtils.trimToEmpty(configuration)
+                    + ", dsoTypes: " + String.join(", ", dsoTypes)
+                    + ", query: " + StringUtils.trimToEmpty(query)
+                    + ", filters: " + Objects.toString(searchFilters)
+                    + ", page: " + Objects.toString(page));
+        }
+
+        // Get the Search results in JSON format
+        try {
+            SearchResultsRest searchResultsRest = discoveryRestRepository.getSearchObjects(query, dsoTypes, dsoScope,
+                    configuration, searchFilters, page, utils.obtainProjection());
+
+            // Convert the Search JSON results to paginated HAL resources
+            PivotResource pivotResource = new PivotResource(searchResultsRest);
+            halLinkService.addLinks(pivotResource);
+            return pivotResource;
         } catch (IllegalArgumentException e) {
             boolean isParsingException = e.getMessage().contains(SOLR_PARSE_ERROR_CLASS);
             if (isParsingException) {

@@ -15,9 +15,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
 import java.util.Set;
 import java.util.stream.Collectors;
+
 import org.apache.commons.collections4.ListUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.solr.client.solrj.response.PivotField;
@@ -356,7 +356,9 @@ public class DiscoverResult {
 
             List<DiscoverResult.FacetPivotResult> nodes = new ArrayList<>();
             List<BucketJsonFacet> buckets = bucketFacet.getBuckets();
-            if (buckets == null) return new DiscoverResult.FacetPivotResult[0];
+            if (buckets == null) {
+                return new DiscoverResult.FacetPivotResult[0];
+            }
 
             for (BucketJsonFacet bucket : buckets) {
                 Object valObj = bucket.getVal();

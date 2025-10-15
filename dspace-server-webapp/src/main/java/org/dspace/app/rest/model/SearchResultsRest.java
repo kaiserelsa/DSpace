@@ -28,6 +28,9 @@ public class SearchResultsRest extends DiscoveryResultsRest {
     @JsonIgnore
     List<SearchFacetEntryRest> facets;
 
+    @JsonIgnore
+    List<SearchPivotEntryRest> pivots;
+
     public List<SearchResultEntryRest> getSearchResults() {
         return searchResults;
     }
@@ -63,6 +66,17 @@ public class SearchResultsRest extends DiscoveryResultsRest {
 
     public List<SearchFacetEntryRest> getFacets() {
         return facets;
+    }
+
+    public void addPivotEntry(final SearchPivotEntryRest pivotEntry) {
+        if (pivots == null) {
+            pivots = new LinkedList<>();
+        }
+        pivots.add(pivotEntry);
+    }
+
+    public List<SearchPivotEntryRest> getPivots() {
+        return pivots;
     }
 
     public static class AppliedFilter {

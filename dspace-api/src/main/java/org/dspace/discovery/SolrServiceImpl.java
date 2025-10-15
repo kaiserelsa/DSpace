@@ -1235,7 +1235,6 @@ public class SolrServiceImpl implements SearchService, IndexingService {
 
                 NestableJsonFacet jsonFacetingResponse = solrQueryResponse.getJsonFacetingResponse();
 
-                NamedList<List<PivotField>> facetPivotList = solrQueryResponse.getFacetPivot();
                 DiscoverResult.FacetPivotResult[] facetPivotResults =
                         DiscoverResult.FacetPivotResult.convertJsonFacetToFacetPivotResults(jsonFacetingResponse);
                 result.addFacetPivotResult(String.join(",", query.getFacetPivots()), facetPivotResults);

@@ -45,6 +45,10 @@ public class DiscoverResultConverter {
 
     @Autowired
     private DiscoverFacetsConverter facetConverter;
+
+    @Autowired
+    private DiscoverPivotConverter pivotConverter;
+
     @Autowired
     private SearchFilterToAppliedFilterConverter searchFilterToAppliedFilterConverter;
 
@@ -63,6 +67,8 @@ public class DiscoverResultConverter {
 
         addFacetValues(context, searchResult, resultsRest, configuration, projection);
 
+        addPivotValues(searchResult, resultsRest, projection);
+
         resultsRest.setTotalNumberOfResults(searchResult.getTotalSearchResults());
 
         return resultsRest;
@@ -71,6 +77,11 @@ public class DiscoverResultConverter {
     private void addFacetValues(Context context, final DiscoverResult searchResult, final SearchResultsRest resultsRest,
             final DiscoveryConfiguration configuration, final Projection projection) {
         facetConverter.addFacetValues(context, searchResult, resultsRest, configuration, projection);
+    }
+
+    private void addPivotValues(final DiscoverResult searchResult, final SearchResultsRest resultsRest,
+                                final Projection projection) {
+        pivotConverter.addPivotValues(searchResult, resultsRest, projection);
     }
 
     private void addSearchResults(final DiscoverResult searchResult, final SearchResultsRest resultsRest,
