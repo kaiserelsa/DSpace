@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
+import lombok.Getter;
+import lombok.Setter;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.InitializingBean;
@@ -41,6 +43,10 @@ public class DiscoveryConfiguration implements InitializingBean {
      * The search filters which can be selected on the search page
      **/
     private List<DiscoverySearchFilter> searchFilters = new ArrayList<>();
+
+    @Getter
+    @Setter
+    private List<String> pivotFacetFields = new ArrayList<>();
 
     private DiscoverySortConfiguration searchSortConfiguration;
 

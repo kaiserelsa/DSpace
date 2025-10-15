@@ -124,6 +124,9 @@ public class DiscoverQueryBuilder implements InitializingBean {
         //When all search criteria are set, configure facet results
         addFaceting(context, scope, queryArgs, discoveryConfiguration);
 
+        // add pivot faceting
+        addPivotFields(queryArgs, discoveryConfiguration);
+
         //Configure pagination and sorting
         configurePagination(pageSize, offset, queryArgs);
         configureSorting(
@@ -444,6 +447,12 @@ public class DiscoverQueryBuilder implements InitializingBean {
         }
 
         return queryArgs;
+    }
+
+    private void addPivotFields(DiscoverQuery queryArgs, DiscoveryConfiguration discoveryConfiguration) {
+        if (discoveryConfiguration.getPivotFacetFields() != null) {
+            discoveryConfiguration.getPivotFacetFields().forEach(queryArgs::addFacetPivot);
+        }
     }
 
     private String[] convertFiltersToString(Context context, DiscoveryConfiguration discoveryConfiguration,
