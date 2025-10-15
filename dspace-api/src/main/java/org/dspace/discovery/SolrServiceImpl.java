@@ -49,6 +49,7 @@ import org.apache.solr.client.solrj.response.FacetField;
 import org.apache.solr.client.solrj.response.FieldStatsInfo;
 import org.apache.solr.client.solrj.response.PivotField;
 import org.apache.solr.client.solrj.response.QueryResponse;
+import org.apache.solr.client.solrj.response.json.NestableJsonFacet;
 import org.apache.solr.client.solrj.util.ClientUtils;
 import org.apache.solr.common.SolrDocument;
 import org.apache.solr.common.SolrDocumentList;
@@ -996,6 +997,8 @@ public class SolrServiceImpl implements SearchService, IndexingService {
 
         if (CollectionUtils.isNotEmpty(discoveryQuery.getFacetPivots())) {
             solrQuery.addFacetPivotField(discoveryQuery.getFacetPivots().toArray(String[]::new));
+            String facetQuery = buildRecursive(discoveryQuery.getFacetPivots(), 0);
+            solrQuery.setParam("json.facet", facetQuery);
         }
 
         //Add any configured search plugins !
@@ -1006,6 +1009,26 @@ public class SolrServiceImpl implements SearchService, IndexingService {
         }
 
         return solrQuery;
+    }
+
+    // Build a recursive json facet query for the given fields
+    private static String buildRecursive(List<String> fields, int idx) {
+        String field = fields.get(idx);
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"").append(field).append("\":{");
+        sb.append("\"type\":\"terms\",");
+        sb.append("\"field\":\"").append(field).append("\",");
+        sb.append("\"limit\":-1,");
+        sb.append("\"sort\":\"index asc\"");
+
+        // if there is a next field, add it as a subfacet
+        if (idx + 1 < fields.size()) {
+            sb.append(",\"facet\":");
+            sb.append(buildRecursive(fields, idx + 1));
+        }
+
+        sb.append("}}");
+        return sb.toString();
     }
 
     protected DiscoverResult retrieveResult(Context context, DiscoverQuery query)
@@ -1209,6 +1232,13 @@ public class SolrServiceImpl implements SearchService, IndexingService {
                         }
                     }
                 }
+
+                NestableJsonFacet jsonFacetingResponse = solrQueryResponse.getJsonFacetingResponse();
+
+                NamedList<List<PivotField>> facetPivotList = solrQueryResponse.getFacetPivot();
+                DiscoverResult.FacetPivotResult[] facetPivotResults =
+                        DiscoverResult.FacetPivotResult.convertJsonFacetToFacetPivotResults(jsonFacetingResponse);
+                result.addFacetPivotResult(String.join(",", query.getFacetPivots()), facetPivotResults);
 
                 if (solrQueryResponse.getFacetQuery() != null && !zombieFound) {
                     // just retrieve the facets in the order they where requested!

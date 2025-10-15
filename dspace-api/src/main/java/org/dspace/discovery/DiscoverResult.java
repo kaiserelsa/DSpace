@@ -16,9 +16,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.apache.commons.collections4.ListUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.solr.client.solrj.response.PivotField;
+import org.apache.solr.client.solrj.response.json.BucketBasedJsonFacet;
+import org.apache.solr.client.solrj.response.json.BucketJsonFacet;
+import org.apache.solr.client.solrj.response.json.NestableJsonFacet;
 import org.dspace.discovery.configuration.DiscoveryConfigurationParameters;
 import org.dspace.discovery.configuration.DiscoverySearchFilterFacet;
 import org.dspace.discovery.configuration.GraphDiscoverSearchFilterFacet;
@@ -312,6 +317,80 @@ public class DiscoverResult {
 
         public void setPivot(FacetPivotResult[] pivot) {
             this.pivot = pivot;
+        }
+
+        /**
+         * Convert a JSON Faceting response (NestableJsonFacet) for a pivot facet into an array of FacetPivotResult.
+         *
+         * @param jsonFacetingResponse the JSON faceting response from Solr
+         * @return an array of FacetPivotResult representing the pivot facet results
+         */
+        public static DiscoverResult.FacetPivotResult[] convertJsonFacetToFacetPivotResults(
+                NestableJsonFacet jsonFacetingResponse) {
+
+            if (jsonFacetingResponse == null) {
+                return new DiscoverResult.FacetPivotResult[0];
+            }
+
+            Set<String> topFacetNames = jsonFacetingResponse.getBucketBasedFacetNames();
+            if (topFacetNames == null || topFacetNames.isEmpty()) {
+                return new DiscoverResult.FacetPivotResult[0];
+            }
+            // There should be only 1 top-level facet for a pivot definition
+            String topFacetname = topFacetNames.iterator().next();
+            // Get the top-level BucketBasedJsonFacet
+            BucketBasedJsonFacet topBucketFacet = jsonFacetingResponse.getBucketBasedFacets(topFacetname);
+            if (topBucketFacet == null) {
+                return new DiscoverResult.FacetPivotResult[0];
+            }
+
+            return buildFacetPivotResultsFromBucketFacet(topBucketFacet);
+        }
+
+        private static DiscoverResult.FacetPivotResult[] buildFacetPivotResultsFromBucketFacet(
+                BucketBasedJsonFacet bucketFacet) {
+
+            if (bucketFacet == null) {
+                return new DiscoverResult.FacetPivotResult[0];
+            }
+
+            List<DiscoverResult.FacetPivotResult> nodes = new ArrayList<>();
+            List<BucketJsonFacet> buckets = bucketFacet.getBuckets();
+            if (buckets == null) return new DiscoverResult.FacetPivotResult[0];
+
+            for (BucketJsonFacet bucket : buckets) {
+                Object valObj = bucket.getVal();
+                String value = valObj == null ? null : String.valueOf(valObj);
+                long count = bucket.getCount();
+
+                // children: if there are still further fields in the pivot definition
+                DiscoverResult.FacetPivotResult[] children = new DiscoverResult.FacetPivotResult[0];
+
+                Set<String> bucketBasedFacetNames = bucket.getBucketBasedFacetNames();
+                Map<String, BucketBasedJsonFacet> nestedMap = bucketBasedFacetNames.stream()
+                        .collect(Collectors.toMap(f -> f, bucket::getBucketBasedFacets));
+
+                // Add the child pivot results to the current results array
+                for (Map.Entry<String, BucketBasedJsonFacet> e : nestedMap.entrySet()) {
+                    children = addChildren(children, buildFacetPivotResultsFromBucketFacet(e.getValue()));
+                }
+
+                // Create the FacetPivotResult object for this bucket (count, value, pivot[])
+                DiscoverResult.FacetPivotResult node = new DiscoverResult.FacetPivotResult(count, value, children);
+
+                nodes.add(node);
+            }
+
+            return nodes.toArray(new DiscoverResult.FacetPivotResult[0]);
+        }
+
+        private static FacetPivotResult[] addChildren(FacetPivotResult[] results, FacetPivotResult[] child) {
+            if (results == null) {
+                return child;
+            }
+            List<FacetPivotResult> list = new ArrayList<>(Arrays.asList(results));
+            list.addAll(Arrays.asList(child));
+            return list.toArray(new FacetPivotResult[0]);
         }
 
     }
