@@ -11,10 +11,12 @@ import static com.google.common.net.UrlEscapers.urlPathSegmentEscaper;
 import static com.jayway.jsonpath.matchers.JsonPathMatchers.hasJsonPath;
 import static org.dspace.app.rest.matcher.FacetValueMatcher.entrySupervisedBy;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.emptyOrNullString;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -107,6 +109,8 @@ import org.junit.Ignore;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 
 public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest {
     @Autowired
@@ -1334,6 +1338,90 @@ public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest
                 //There always needs to be a self link
                 .andExpect(jsonPath("$._links.self.href", containsString("/api/discover/search/objects")))
         ;
+    }
+
+    @Test
+    public void discoverSearchStatisticsTest() throws Exception {
+
+        //We turn off the authorization system in order to create the structure defined below
+        context.turnOffAuthorisationSystem();
+
+        //** GIVEN **
+        //1. A community-collection structure with one parent community with sub-community and two collections.
+        parentCommunity = CommunityBuilder.createCommunity(context)
+            .withName("Parent Community")
+            .build();
+
+        Collection publication = CollectionBuilder.createCollection(context, parentCommunity).
+            withName("Publication").withEntityType("Publication").build();
+
+        Collection project = CollectionBuilder.createCollection(context, parentCommunity).
+            withName("Project").withEntityType("Project").build();
+
+        //2. Three public items that are readable by Anonymous with different subjects
+        ItemBuilder.createItem(context, publication)
+            .withType("Article")
+            .withTitle("Test")
+            .withIssueDate("2010-10-17")
+            .withAuthor("Smith, Donald").withAuthor("Testing, Works")
+            .withSubject("ExtraEntry")
+            .withPeerReviewed(true)
+            .build();
+
+        ItemBuilder.createItem(context, publication)
+            .withType("Book")
+            .withTitle("Test 2")
+            .withIssueDate("1990-02-13")
+            .withAuthor("Smith, Maria").withAuthor("Doe, Jane").withAuthor("Testing, Works")
+            .withSubject("TestingForMore").withSubject("ExtraEntry")
+            .withPeerReviewed(false)
+            .build();
+
+        ItemBuilder.createItem(context, project)
+            .withTitle("Public item 2")
+            .build();
+
+        ItemBuilder.createItem(context, project)
+            .withTitle("Public item 4")
+            .build();
+
+        context.restoreAuthSystemState();
+
+        //** WHEN **
+        //An anonymous user browses this endpoint to find the objects in the system
+        List<Matcher<? super Object>> allExpectedSidebarFacets = new ArrayList<>(customSidebarFacets);
+        allExpectedSidebarFacets.addAll(List.of(
+            FacetEntryMatcher.anyFacet("graphitemtype", "chart.pie"),
+            FacetEntryMatcher.anyFacet("graphpubldate", "chart.bar"),
+            FacetEntryMatcher.typeFacet(false),
+            FacetEntryMatcher.authorFacet(false),
+            FacetEntryMatcher.entityTypeFacet(false),
+            FacetEntryMatcher.subjectFacet(false),
+            FacetEntryMatcher.dateIssuedFacet(false),
+            FacetEntryMatcher.hasContentInOriginalBundleFacet(false),
+            FacetEntryMatcher.languageFacet(false)
+        ));
+
+        getClient().perform(get("/api/discover/search/statistics")
+                .param("configuration", "statistics"))
+            //The status has to be 200 OK
+            .andExpect(status().isOk())
+            // The type has to be 'discover'
+            .andExpect(jsonPath("$.type", is("discover")))
+            // There needs to be a total of 4 objects in the page object
+            .andExpect(jsonPath("$._embedded.pivots._embedded.objects", hasSize(4)))
+            // The first pivot needs to be peerreviewed_keyword,dateIssued.year_sort,types_keyword
+            .andExpect(jsonPath("$._embedded.pivots._embedded.objects[0].name",
+                is("peerreviewed_keyword,dateIssued.year_sort,types_keyword")))
+            .andExpect(jsonPath("$._embedded.pivots._embedded.objects[0]._embedded.values[*].values[2]",
+                everyItem(anyOf(is("Article"), is("Book")))))
+            .andExpect(jsonPath("$._embedded.pivots._embedded.objects[0]._embedded.values[0].values[0]",
+                is("false")))
+            //These facets have to show up in the embedded.facets section as well with the given hasMore
+            // property because we don't exceed their default limit for a hasMore true (the default is 10)
+            .andExpect(jsonPath("$._embedded.facets", Matchers.containsInAnyOrder(allExpectedSidebarFacets)))
+            .andExpect(jsonPath("$._links.self.href",
+                containsString("http://localhost/api/discover/search/statistics?configuration=statistics")));
     }
 
     @Test
