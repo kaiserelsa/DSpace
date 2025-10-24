@@ -1,15 +1,15 @@
 package org.dspace.app.rest.model.hateoas;
 
+import java.util.LinkedList;
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Getter;
 import org.apache.commons.collections4.CollectionUtils;
+import org.dspace.app.rest.model.SearchFacetEntryRest;
 import org.dspace.app.rest.model.SearchPivotEntryRest;
 import org.dspace.app.rest.model.SearchResultsRest;
 import org.dspace.app.rest.model.hateoas.annotations.RelNameDSpaceResource;
-import org.springframework.data.domain.Pageable;
-
-import java.util.LinkedList;
-import java.util.List;
 
 @RelNameDSpaceResource(SearchResultsRest.NAME)
 public class PivotResource extends HALResource<SearchResultsRest> {
@@ -18,19 +18,28 @@ public class PivotResource extends HALResource<SearchResultsRest> {
     @JsonIgnore
     private List<SearchPivotEntryResource> pivotResources = new LinkedList<>();
 
-    public PivotResource(SearchResultsRest searchResultsRest, Pageable page) {
+    @Getter
+    @JsonIgnore
+    private List<SearchFacetEntryResource> facetResources = new LinkedList<>();
+
+    public PivotResource(SearchResultsRest searchResultsRest) {
 
         super(searchResultsRest);
 
-        embedPivotResults(searchResultsRest, page);
+        embedPivotResults(searchResultsRest);
+        embedFacetResults(searchResultsRest);
     }
 
-    private void embedPivotResults(SearchResultsRest data, Pageable page) {
-        int i = 0;
+    private void embedFacetResults(SearchResultsRest data) {
+        for (SearchFacetEntryRest searchFacetEntryRest : CollectionUtils.emptyIfNull(data.getFacets())) {
+            facetResources.add(new SearchFacetEntryResource(searchFacetEntryRest, data));
+        }
+        embedResource("facets", facetResources);
+    }
+
+    private void embedPivotResults(SearchResultsRest data) {
         for (SearchPivotEntryRest searchPivotEntryRest : CollectionUtils.emptyIfNull(data.getPivots())) {
-            if (i >= page.getOffset() && i < page.getOffset() + page.getPageSize()) {
                 pivotResources.add(new SearchPivotEntryResource(searchPivotEntryRest, data));
-            }
         }
         embedResource("pivots", pivotResources);
     }

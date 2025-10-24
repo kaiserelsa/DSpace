@@ -66,6 +66,20 @@ public abstract class DiscoveryRestHalLinkFactory<T> extends HalLinkFactory<T, D
         }
     }
 
+    public UriComponentsBuilder buildSearchPivotBaseLink(final DiscoveryResultsRest data) {
+        try {
+            UriComponentsBuilder uriBuilder = uriBuilder(getMethodOn().getSearchStatistics(data.getQuery(),
+                data.getDsoTypes(), data.getScope(), data.getConfiguration(), null, null));
+
+            uriBuilder = addSortingParms(uriBuilder, data);
+
+            return addFilterParams(uriBuilder, data);
+        } catch (Exception ex) {
+            //The method throwing the exception is never really executed, so this exception can never occur
+            return null;
+        }
+    }
+
     protected UriComponentsBuilder addFilterParams(UriComponentsBuilder uriComponentsBuilder,
                                                    DiscoveryResultsRest data) {
         if (uriComponentsBuilder != null && data != null && data.getAppliedFilters() != null) {
