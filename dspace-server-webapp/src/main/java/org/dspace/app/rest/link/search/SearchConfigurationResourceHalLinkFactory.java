@@ -38,6 +38,7 @@ public class SearchConfigurationResourceHalLinkFactory
 
             list.add(buildLink("objects", getMethodOn().getSearchObjects(null, null, null, null, null, null)));
             list.add(buildLink("facets", getMethodOn().getFacets(null, null, null, null, null, null)));
+            list.add(buildLink("statistics", getMethodOn().getSearchStatistics(null, null, null, null, null, null)));
         }
     }
 
